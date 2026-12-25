@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Shape Shooter v1.8.0</title>
+<style>
+  body { margin: 0; background: #e8eef5; color: #1e293b; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; overflow: hidden; user-select: none; touch-action: none; transition: background 0.2s, color 0.2s; }
+  #topBar { width: 840px; max-width: 96vw; display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 13px; color: #475569; font-weight: bold; }
+  #hud { width: 840px; max-width: 96vw; display: flex; justify-content: space-between; margin-bottom: 6px; font-weight: bold; font-size: 14px; flex-wrap: wrap; gap: 6px; }
+  #xpWrap { width: 840px; max-width: 96vw; height: 11px; background: #cbd5e1; border: 2px solid #0284c7; border-radius: 6px; margin-bottom: 6px; overflow: hidden; }
+  #xpBar { width: 0%; height: 100%; background: #0284c7; }
+  canvas { background: #ffffff; border: 3px solid #0284c7; border-radius: 10px; box-shadow: 0 8px 25px rgba(0,0,0,0.1); cursor: crosshair; max-width: 96vw; max-height: 72vh; }
+  .overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(241,245,249,0.95); border-radius: 10px; padding: 16px; text-align: center; z-index: 10; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; max-width: 760px; max-height: 360px; overflow-y: auto; padding: 4px; }
+  .achGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; max-width: 680px; max-height: 300px; overflow-y: auto; text-align: left; }
+  #cards { display: flex; gap: 14px; margin-top: 16px; }
+  .card { padding: 11px; background: #ffffff; border: 2px solid #0284c7; border-radius: 10px; text-align: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+  .card:hover { background: #e0f2fe; transform: scale(1.03); }
+  .card h3 { margin: 0 0 5px 0; color: #0284c7; font-size: 15px; }
+  .card p { margin: 0; color: #334155; font-size: 12px; }
+  .pill { display: inline-block; background: #e0f2fe; color: #0369a1; border: 1px solid #0284c7; padding: 4px 10px; border-radius: 14px; margin: 4px; font-size: 12px; font-weight: bold; }
+  .badgeBtn { background: #0284c7; color: #fff; border: none; border-radius: 6px; padding: 3px 8px; font-weight: bold; cursor: pointer; font-size: 12px; }
+  .badgeBtn:hover { background: #0369a1; }
+  button.btn { margin-top: 12px; padding: 9px 18px; font-size: 14px; font-weight: bold; background: #0284c7; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+  #toast { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #ffd32a; padding: 8px 18px; border-radius: 20px; font-weight: bold; font-size: 14px; display: none; z-index: 20; box-shadow: 0 4px 14px rgba(0,0,0,0.25); }
+  #mobileControls { display: none; position: fixed; bottom: 14px; left: 0; right: 0; justify-content: space-between; padding: 0 24px; pointer-events: none; z-index: 15; }
+  #joyBase { width: 110px; height: 110px; border-radius: 50%; background: rgba(2,132,199,0.18); border: 3px solid rgba(2,132,199,0.55); position: relative; pointer-events: auto; }
+  #joyKnob { width: 44px; height: 44px; border-radius: 50%; background: #0284c7; position: absolute; top: 33px; left: 33px; }
+  #mobBtns { display: flex; gap: 12px; align-items: center; pointer-events: auto; }
+  .mobBtn { width: 72px; height: 72px; border-radius: 50%; background: rgba(2,132,199,0.85); color: #fff; font-weight: bold; border: 3px solid #fff; font-size: 14px; }
+</style>
+</head>
+<body>
+  <div id="topBar">
+    <div>🏆 Best: <span id="hiScore" style="color:#d97706">0</span> (<span id="hiBuild">None</span>)</div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;">
+      <button class="badgeBtn" style="background:#ec4899;" onclick="openSkins()">🎨 Skins</button>
+      <button class="badgeBtn" onclick="openAchievements()">🏅 (<span id="achCount">0</span>/8)</button>
+      <button class="badgeBtn" style="background:#059669;" onclick="toggleMobile()">📱 <span id="mobTxt">OFF</span></button>
+      <button class="badgeBtn" style="background:#7c3aed;" onclick="openChangelog()">v1.8.0 📋</button>
+    </div>
+  </div>
+  <div id="hud">
+    <div>Class: <span id="clsTxt" style="color:#0284c7">-</span></div>
+    <div>HP: <span id="hp">100</span>/<span id="maxHp">100</span></div>
+    <div style="color:#059669">Shield: <span id="shTxt">60/60</span></div>
+    <div id="xpMult" style="color:#d97706">2X XP!</div>
+    <div>Wave: <span id="waveTxt">1</span> | Lvl: <span id="lvl">1</span></div>
+    <div>Score: <span id="score">0</span></div>
+    <div>[T]: <span id="thTxt" style="color:#0284c7">Arctic</span></div>
+  </div>
+  <div id="xpWrap"><div id="xpBar"></div></div>
+  <div style="position:relative;">
+    <div id="toast">🏅 Achievement Unlocked!</div>
+    <canvas id="game" width="840" height="540"></canvas>
+    <div id="classOverlay" class="overlay" style="display:flex;">
+      <h2 style="color:#0284c7;margin:0;">CHOOSE YOUR SHIP CLASS</h2>
+      <div class="grid" id="classGrid"></div>
+    </div>
+    <div id="upOverlay" class="overlay">
+      <h2 style="color:#0284c7;margin:0;">LEVEL UP! PICK AN UPGRADE</h2>
+      <div id="cards"></div>
+    </div>
+    <div id="pauseOverlay" class="overlay">
+      <h1 style="color:#0284c7;margin:0 0 6px 0;">⏸️ PAUSED</h1>
+      <div style="font-weight:bold;margin-bottom:8px;">Equipped Upgrades (<span id="pauseCls"></span>):</div>
+      <div id="pauseUpgrades" style="max-width:680px;max-height:220px;overflow-y:auto;"></div>
+      <div style="display:flex;gap:12px;">
+        <button class="btn" onclick="togglePause()">Resume [P]</button>
+        <button class="btn" style="background:#475569;" onclick="openClassMenu()">Change Class</button>
+      </div>
+    </div>
+    <div id="skinOverlay" class="overlay">
+      <h2 style="color:#ec4899;margin:0;">🎨 SHIP SKIN LOCKER</h2>
+      <div class="grid" id="skinGrid"></div>
+      <button class="btn" onclick="closeModals()">Close</button>
+    </div>
+    <div id="achOverlay" class="overlay">
+      <h2 style="color:#d97706;margin:0;">🏅 ACHIEVEMENTS</h2>
+      <div class="achGrid" id="achList"></div>
+      <button class="btn" onclick="closeModals()">Close</button>
+    </div>
+    <div id="logOverlay" class="overlay">
+      <h2 style="color:#7c3aed;margin:0 0 10px 0;">📋 SHAPE SHOOTER UPDATE LOG</h2>
+      <div style="text-align:left;max-width:640px;max-height:280px;overflow-y:auto;background:#fff;padding:14px;border-radius:10px;border:2px solid #7c3aed;font-size:13px;line-height:1.5;">
+        <b>v1.8.0 (Current):</b> Added Ship Skin Locker (Cobalt, Crimson, Emerald, Cyber Nebula, Golden Champion, and Prismatic Rainbow).<br>
+        <b>v1.7.0:</b> Added Pyromancer & Phantom classes, plus the secret unlockable OP <b>OMEGA OVERLORD</b> class after beating the 50k Super Boss.<br>
+        <b>v1.6.0:</b> Added Dynamic Map Hazard Spikes past 20k score (never spawns on player, relocates every 1k points).<br>
+        <b>v1.5.0:</b> Added Mobile Touch Joystick Mode, 8 Saved Achievements, and Clickable Version Changelog.<br>
+        <b>v1.4.0:</b> Added Starting Classes, Wave scaling, High Score + Build saver, and Pause Upgrade Viewer.<br>
+        <b>v1.3.0:</b> Added Freeze Aura, Spike Traps, Aimbot Turret, Mega Cannon, and Pause Menu.<br>
+        <b>v1.2.0:</b> Added Arctic/Mint/Sunset Themes plus 5k, 10k, and 50k Bosses.<br>
+        <b>v1.1.0:</b> Added Energy Shield, XP Regen, and 2X XP Overcharge.
+      </div>
+      <button class="btn" onclick="closeModals()">Close</button>
+    </div>
+  </div>
+  <div id="mobileControls">
+    <div id="joyBase"><div id="joyKnob"></div></div>
+    <div id="mobBtns">
+      <button class="mobBtn" style="background:#059669;" onclick="togglePause()">PAUSE</button>
+      <button class="mobBtn" id="mobDashBtn">DASH</button>
+    </div>
+  </div>
+<script>
+const canvas = document.getElementById("game"), ctx = canvas.getContext("2d");
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+function sfx(f, t, d, v = 0.05, endF = null) {
+  if (!audioCtx) audioCtx = new AudioCtx();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = t; o.frequency.setValueAtTime(f, audioCtx.currentTime);
+  if (endF) o.frequency.exponentialRampToValueAtTime(endF, audioCtx.currentTime + d);
+  g.gain.setValueAtTime(v, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + d);
+  o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + d);
+}
+
+const themes = [
+  { name: "Arctic", page: "#e8eef5", text: "#1e293b", arena: "#ffffff", grid: "#e2e8f0", accent: "#0284c7" },
+  { name: "Mint", page: "#e6f4ea", text: "#14532d", arena: "#f7fff9", grid: "#d1fae5", accent: "#059669" },
+  { name: "Sunset", page: "#fef3c7", text: "#78350f", arena: "#fffbeb", grid: "#fde68a", accent: "#d97706" }
+];
+let thIdx = 0;
+
+function applyTheme() {
+  const t = themes[thIdx];
+  document.body.style.background = t.page; document.body.style.color = t.text;
+  canvas.style.background = t.arena; canvas.style.borderColor = t.accent;
+  document.getElementById("xpWrap").style.borderColor = t.accent;
+  document.getElementById("xpBar").style.background = t.accent;
+  document.getElementById("thTxt").innerText = t.name;
+  document.getElementById("thTxt").style.color = t.accent;
+}
+
+const allAchievements = [
+  { id: "first", name: "First Blood", desc: "Destroy your first geometric shape" },
+  { id: "overcharge", name: "2X Overcharged", desc: "Reach full Shield & HP for 2X XP" },
+  { id: "lvl10", name: "Powerhouse", desc: "Reach Level 10 in a single run" },
+  { id: "boss5k", name: "Yellow Crusher", desc: "Defeat the 5k Yellow Hexagon Boss" },
+  { id: "boss10k", name: "Storm Survivor", desc: "Defeat the 10k Red Bullet-Storm Boss" },
+  { id: "boss50k", name: "Omega Legend", desc: "Defeat the 50k Rainbow Super Boss" },
+  { id: "arsenal", name: "Full Arsenal", desc: "Collect 6 different upgrade types in one run" },
+  { id: "tanky", name: "Fortress", desc: "Reach 140+ Max Shield" }
+];
+let unlockedAch = JSON.parse(localStorage.getItem("ss_ach") || "[]");
+document.getElementById("achCount").innerText = unlockedAch.length;
+
+function unlockAch(id) {
+  if (unlockedAch.includes(id)) return;
+  unlockedAch.push(id);
+  localStorage.setItem("ss_ach", JSON.stringify(unlockedAch));
+  document.getElementById("achCount").innerText = unlockedAch.length;
+  const ach = allAchievements.find(a => a.id === id);
+  const toast = document.getElementById("toast");
+  toast.innerText = `🏅 Achievement: ${ach.name}!`;
+  toast.style.display = "block";
+  sfx(660, "triangle", 0.15, 0.1, 1320);
+  setTimeout(() => { toast.style.display = "none"; }, 3000);
+}
+const skins = [
+  { id: "default", name: "🌊 Cobalt Classic", color: "#0284c7", req: null, desc: "Standard issue electric blue" },
+  { id: "crimson", name: "🔥 Crimson Striker", color: "#dc2626", req: null, desc: "Aggressive red hull & shots" },
+  { id: "emerald", name: "🌿 Emerald Viper", color: "#059669", req: null, desc: "Sleek toxic green finish" },
+  { id: "nebula", name: "🌌 Cyber Nebula", color: "#7c3aed", req: "lvl10", desc: "Unlock: Reach Level 10" },
+  { id: "gold", name: "⚡ Golden Champion", color: "#d97706", req: "boss10k", desc: "Unlock: Beat 10k Red Boss" },
+  { id: "rainbow", name: "🌈 Prismatic Rainbow", color: "rainbow", req: "boss50k", desc: "Unlock: Beat 50k Super Boss" }
+];
+let curSkinId = localStorage.getItem("ss_skin") || "default";
+let omegaUnlocked = localStorage.getItem("ss_omega") === "1";
+
+function getShipColor() {
+  const s = skins.find(x => x.id === curSkinId) || skins[0];
+  return s.color === "rainbow" ? `hsl(${(bAng * 140) % 360}, 90%, 50%)` : s.color;
+}
+
+const classes = [
+  { name: "🛡️ Tank", desc: "180 HP, 120 Shield, starts with Mega Cannon & 1 Blade (Slow)", sides: 6, setup: () => { p.maxHp=180; p.hp=180; p.maxSh=120; p.sh=120; p.speed=2.7; st.cannon=1; st.blades=1; addLog("Mega Cannon"); addLog("Orbiting Blade"); } },
+  { name: "⚡ Speedy", desc: "5.2 Speed, Rapid Fire, +1 Multishot & XP Magnet (75 HP)", sides: 3, setup: () => { p.maxHp=75; p.hp=75; p.speed=5.2; st.delay=140; st.multi=2; st.magnet=180; addLog("+1 Multishot"); addLog("XP Magnet"); } },
+  { name: "🎯 Sniper", desc: "4x Damage, +3 Piercing, Ultra-fast bullets", sides: 4, setup: () => { p.maxHp=90; p.hp=90; p.speed=3.6; st.dmg=4; st.pierce=4; st.delay=340; st.bSpeed=16; addLog("Heavy Rounds x3"); addLog("Piercing Shot x3"); } },
+  { name: "🤖 Engineer", desc: "Starts with Aimbot Turret, Spike Traps & 2 Blades", sides: 5, setup: () => { p.maxHp=110; p.hp=110; p.speed=3.5; st.aimbot=1; st.traps=1; st.blades=2; addLog("Aimbot Turret"); addLog("Spike Traps"); addLog("Orbiting Blade x2"); } },
+  { name: "❄️ Cryo", desc: "Starts with Level 2 Freeze Aura & +1 Multishot", sides: 8, setup: () => { p.maxHp=105; p.hp=105; p.speed=3.8; st.freeze=2; st.multi=2; addLog("Freeze Aura x2"); addLog("+1 Multishot"); } },
+  { name: "🔥 Pyromancer", desc: "Starts with Mega Cannon, Spike Traps x2 & +1 Damage", sides: 5, setup: () => { p.maxHp=115; p.hp=115; p.speed=3.6; st.cannon=1; st.traps=2; st.dmg=2; addLog("Mega Cannon"); addLog("Spike Traps x2"); addLog("Heavy Rounds"); } },
+  { name: "👻 Phantom", desc: "Half-cooldown Dash, +2 Piercing & XP Magnet (85 HP)", sides: 3, setup: () => { p.maxHp=85; p.hp=85; p.speed=4.5; st.pierce=3; st.magnet=190; st.fastDash=true; addLog("Piercing Shot x2"); addLog("XP Magnet"); } },
+  { name: "🚀 Balanced", desc: "100 HP, 60 Shield, reliable all-around stats", sides: 3, setup: () => { p.maxHp=100; p.hp=100; p.maxSh=60; p.sh=60; p.speed=3.8; } },
+  { name: "👑 OMEGA OVERLORD", desc: "OP BOSS CLASS: 300 HP, 250 Shield, 4-Shot, Cannon x2, Aimbot x2 & 3 Blades!", sides: 12, op: true, setup: () => { p.maxHp=300; p.hp=300; p.maxSh=250; p.sh=250; p.speed=4.6; st.multi=4; st.delay=120; st.dmg=3; st.pierce=3; st.cannon=2; st.aimbot=2; st.freeze=2; st.blades=3; addLog("OMEGA OVERLORD CORE"); } }
+];
+
+let p = { x: 420, y: 270, r: 16, hp: 100, maxHp: 100, sh: 60, maxSh: 60, shCharge: 0, speed: 3.7, dashCd: 0, sides: 3 };
+let st = { multi: 1, delay: 210, dmg: 1, pierce: 1, blades: 0, magnet: 110, freeze: 0, traps: 0, aimbot: 0, cannon: 0, bSpeed: 10, fastDash: false };
+let curClass = classes[7], acquired = {};
+let keys = {}, mouse = { x: 420, y: 270, down: false }, autoFire = true;
+let bullets = [], eBullets = [], enemies = [], gems = [], parts = [], traps = [];
+let score = 0, wave = 1, level = 1, xp = 0, xpNext = 50, lastShot = 0, lastBotShot = 0, lastTrap = 0, lastCannon = 0;
+let choosingClass = true, levelPaused = false, userPaused = false, modalOpen = false, gameOver = false, bAng = 0, botAngle = 0;
+let next5k = 5000, next10k = 10000, spawned50k = false, bossBanner = "", bannerTimer = 0;
+let mapSpike = null, nextSpikeMove = 20000;
+let mobileMode = ("ontouchstart" in window), joyVec = { x: 0, y: 0 };
+
+let bestScore = parseInt(localStorage.getItem("ss_best") || "0");
+let bestBuild = localStorage.getItem("ss_build") || "None";
+document.getElementById("hiScore").innerText = bestScore;
+document.getElementById("hiBuild").innerText = bestBuild;
+function toggleMobile(force = null) {
+  mobileMode = force !== null ? force : !mobileMode;
+  document.getElementById("mobTxt").innerText = mobileMode ? "ON" : "OFF";
+  document.getElementById("mobileControls").style.display = mobileMode ? "flex" : "none";
+}
+if (mobileMode) toggleMobile(true);
+
+const joyBase = document.getElementById("joyBase"), joyKnob = document.getElementById("joyKnob");
+joyBase.addEventListener("touchmove", e => {
+  e.preventDefault();
+  const rect = joyBase.getBoundingClientRect(), t = e.touches[0];
+  let dx = t.clientX - (rect.left + 55), dy = t.clientY - (rect.top + 55);
+  const dist = Math.min(35, Math.hypot(dx, dy)), ang = Math.atan2(dy, dx);
+  joyVec.x = (Math.cos(ang) * dist) / 35; joyVec.y = (Math.sin(ang) * dist) / 35;
+  joyKnob.style.left = (33 + joyVec.x * 32) + "px"; joyKnob.style.top = (33 + joyVec.y * 32) + "px";
+});
+joyBase.addEventListener("touchend", () => { joyVec = { x: 0, y: 0 }; joyKnob.style.left = "33px"; joyKnob.style.top = "33px"; });
+canvas.addEventListener("touchmove", e => {
+  const r = canvas.getBoundingClientRect(), t = e.touches[0];
+  mouse.x = (t.clientX - r.left) * (840 / r.width); mouse.y = (t.clientY - r.top) * (540 / r.height);
+});
+document.getElementById("mobDashBtn").addEventListener("touchstart", e => { e.preventDefault(); doDash(); });
+
+function openSkins() {
+  modalOpen = true;
+  const grid = document.getElementById("skinGrid"); grid.innerHTML = "";
+  skins.forEach(s => {
+    const unlocked = !s.req || unlockedAch.includes(s.req), active = curSkinId === s.id;
+    const div = document.createElement("div"); div.className = "card";
+    div.style.borderColor = active ? "#16a34a" : (unlocked ? "#ec4899" : "#94a3b8");
+    if (!unlocked) {
+      div.style.opacity = "0.6";
+      div.innerHTML = `<h3 style="color:#64748b;">🔒 ${s.name}</h3><p>${s.desc}</p>`;
+      div.onclick = () => sfx(220, "sawtooth", 0.12, 0.07);
+    } else {
+      div.innerHTML = `<h3 style="color:${s.color === 'rainbow' ? '#7c3aed' : s.color};">${s.name} ${active ? '✅' : ''}</h3><p>${s.desc}</p>`;
+      div.onclick = () => { curSkinId = s.id; localStorage.setItem("ss_skin", s.id); sfx(880, "sine", 0.1, 0.08, 1320); openSkins(); };
+    }
+    grid.appendChild(div);
+  });
+  document.getElementById("skinOverlay").style.display = "flex";
+}
+
+function openAchievements() {
+  modalOpen = true;
+  const list = document.getElementById("achList"); list.innerHTML = "";
+  allAchievements.forEach(a => {
+    const done = unlockedAch.includes(a.id);
+    list.innerHTML += `<div style="padding:10px;border-radius:8px;background:${done ? '#dcfce7' : '#e2e8f0'};border:2px solid ${done ? '#16a34a' : '#94a3b8'};">
+      <b>${done ? '✅' : '🔒'} ${a.name}</b><br><span style="font-size:12px;">${a.desc}</span></div>`;
+  });
+  document.getElementById("achOverlay").style.display = "flex";
+}
+
+function openChangelog() { modalOpen = true; document.getElementById("logOverlay").style.display = "flex"; }
+function closeModals() {
+  modalOpen = false;
+  document.getElementById("skinOverlay").style.display = "none";
+  document.getElementById("achOverlay").style.display = "none";
+  document.getElementById("logOverlay").style.display = "none";
+}
+
+function addLog(name) {
+  acquired[name] = (acquired[name] || 0) + 1;
+  if (Object.keys(acquired).length >= 6) unlockAch("arsenal");
+}
+
+function getBuildSummary() {
+  const list = Object.entries(acquired).map(([k, v]) => v > 1 ? `${k} x${v}` : k);
+  return `${curClass.name} (${list.length ? list.join(", ") : "Base"})`;
+}
+
+function saveHighScore() {
+  if (score > bestScore) {
+    bestScore = score; bestBuild = getBuildSummary();
+    localStorage.setItem("ss_best", bestScore); localStorage.setItem("ss_build", bestBuild);
+    document.getElementById("hiScore").innerText = bestScore;
+    document.getElementById("hiBuild").innerText = bestBuild;
+  }
+}
+const upgrades = [
+  { n: "+1 Multishot", d: "Fire an extra projectile", f: () => st.multi++ },
+  { n: "Rapid Fire", d: "Shoot 22% faster", f: () => st.delay = Math.max(45, st.delay * 0.78) },
+  { n: "Heavy Rounds", d: "+1 Bullet Damage", f: () => st.dmg++ },
+  { n: "Piercing Shot", d: "Pass through +1 shape", f: () => st.pierce++ },
+  { n: "Orbiting Blade", d: "Add a spinning sawblade", f: () => st.blades++ },
+  { n: "Freeze Aura", d: "Chills & slows nearby shapes", f: () => st.freeze++ },
+  { n: "Spike Traps", d: "Drop explosive mines behind you", f: () => st.traps++ },
+  { n: "Aimbot Turret", d: "Top turret auto-shoots nearest foe", f: () => st.aimbot++ },
+  { n: "Mega Cannon", d: "Fires huge 2X damage cannonballs", f: () => st.cannon++ },
+  { n: "Shield Boost", d: "+40 Max Shield & restore now", f: () => { p.maxSh += 40; p.sh = p.maxSh; p.shCharge = 0; if (p.maxSh >= 140) unlockAch("tanky"); } },
+  { n: "Nano Repair", d: "+30 Max HP & heal 50", f: () => { p.maxHp += 30; p.hp = Math.min(p.maxHp, p.hp + 50); } }
+];
+
+function startWithClass(c) {
+  curClass = c;
+  p = { x: 420, y: 270, r: 16, hp: 100, maxHp: 100, sh: 60, maxSh: 60, shCharge: 0, speed: 3.7, dashCd: 0, sides: c.sides };
+  st = { multi: 1, delay: 210, dmg: 1, pierce: 1, blades: 0, magnet: 110, freeze: 0, traps: 0, aimbot: 0, cannon: 0, bSpeed: 10, fastDash: false };
+  acquired = {}; c.setup();
+  bullets = []; eBullets = []; enemies = []; gems = []; parts = []; traps = [];
+  score = 0; wave = 1; level = 1; xp = 0; xpNext = 50;
+  choosingClass = false; levelPaused = false; userPaused = false; modalOpen = false; gameOver = false;
+  next5k = 5000; next10k = 10000; spawned50k = false; mapSpike = null; nextSpikeMove = 20000;
+  document.getElementById("clsTxt").innerText = c.name;
+  document.getElementById("classOverlay").style.display = "none";
+  document.getElementById("pauseOverlay").style.display = "none";
+  sfx(660, "sine", 0.15, 0.08, 1320);
+}
+
+function openClassMenu() {
+  choosingClass = true; userPaused = false; levelPaused = false;
+  document.getElementById("pauseOverlay").style.display = "none";
+  document.getElementById("upOverlay").style.display = "none";
+  const grid = document.getElementById("classGrid"); grid.innerHTML = "";
+  classes.forEach(c => {
+    const locked = c.op && !omegaUnlocked;
+    const div = document.createElement("div"); div.className = "card";
+    if (c.op) div.style.borderColor = locked ? "#94a3b8" : "#d97706";
+    if (locked) {
+      div.style.opacity = "0.6";
+      div.innerHTML = `<h3 style="color:#64748b;">🔒 OMEGA OVERLORD</h3><p>Beat the <b>50k Super Boss</b> to unlock this OP class!</p>`;
+      div.onclick = () => sfx(220, "sawtooth", 0.15, 0.08);
+    } else {
+      div.innerHTML = `<h3 style="color:${c.op ? '#d97706' : '#0284c7'};">${c.name}</h3><p>${c.desc}</p>`;
+      div.onclick = () => startWithClass(c);
+    }
+    grid.appendChild(div);
+  });
+  document.getElementById("classOverlay").style.display = "flex";
+}
+openClassMenu();
+
+function togglePause() {
+  if (choosingClass || levelPaused || gameOver) return;
+  userPaused = !userPaused;
+  if (userPaused) {
+    document.getElementById("pauseCls").innerText = curClass.name;
+    const box = document.getElementById("pauseUpgrades"), entries = Object.entries(acquired);
+    box.innerHTML = entries.length ? entries.map(([k, v]) => `<span class="pill">${k} (Lv.${v})</span>`).join("") : `<span style="color:#64748b;">No upgrades yet!</span>`;
+  }
+  document.getElementById("pauseOverlay").style.display = userPaused ? "flex" : "none";
+}
+
+function doDash() {
+  if (choosingClass || levelPaused || userPaused || modalOpen || gameOver || p.dashCd > 0) return;
+  const a = Math.atan2(mouse.y - p.y, mouse.x - p.x);
+  p.x = Math.max(25, Math.min(815, p.x + Math.cos(a) * 95));
+  p.y = Math.max(25, Math.min(515, p.y + Math.sin(a) * 95));
+  p.dashCd = st.fastDash ? 30 : 65; boom(p.x, p.y, getShipColor(), 10); sfx(600, "sine", 0.1, 0.08, 1200);
+}
+
+function addPoints(pts) {
+  score += pts; wave = 1 + Math.floor(score / 1200); saveHighScore();
+  if (score >= nextSpikeMove) {
+    nextSpikeMove = Math.floor(score / 1000) * 1000 + 1000;
+    let sx, sy;
+    do { sx = 45 + Math.random() * 750; sy = 45 + Math.random() * 450; } while (Math.hypot(sx - p.x, sy - p.y) < 110);
+    mapSpike = { x: sx, y: sy, r: 22 };
+    boom(sx, sy, "#dc2626", 12); sfx(280, "sawtooth", 0.12, 0.06, 140);
+  }
+  if (p.sh <= 0) {
+    p.shCharge += pts;
+    if (p.shCharge >= 250) { p.sh = p.maxSh; p.shCharge = 0; boom(p.x, p.y, "#059669", 16); sfx(440, "sine", 0.2, 0.1, 1320); }
+  }
+  if (!spawned50k && score >= 50000) { spawned50k = true; spawnBoss("super"); }
+  else if (score >= next10k) { next10k += 10000; if (next5k <= next10k - 10000) next5k += 5000; spawnBoss("red"); }
+  else if (score >= next5k) { next5k += 5000; spawnBoss("yellow"); }
+}
+
+function damagePlayer(amt) {
+  if (p.sh > 0) {
+    p.sh -= amt;
+    if (p.sh <= 0) {
+      p.sh = 0; p.shCharge = 0; boom(p.x, p.y, "#059669", 18); sfx(520, "sawtooth", 0.25, 0.12, 110);
+      enemies.forEach(e => { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < 160 && d > 0) { e.x += ((e.x - p.x) / d) * 75; e.y += ((e.y - p.y) / d) * 75; } });
+    }
+  } else p.hp -= amt;
+}
+
+window.onkeydown = e => {
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (k === "p" || e.key === "Escape") { if (modalOpen) closeModals(); else togglePause(); }
+  if (k === "m") toggleMobile();
+  if (k === "t") { thIdx = (thIdx + 1) % themes.length; applyTheme(); sfx(750, "sine", 0.08, 0.06); }
+  if (k === "e") autoFire = !autoFire;
+  if (e.key === " ") doDash();
+  if (gameOver && k === "r") openClassMenu();
+};
+window.onkeyup = e => keys[e.key.toLowerCase()] = false;
+canvas.onmousemove = e => { const r = canvas.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * (840 / r.width); mouse.y = (e.clientY - r.top) * (540 / r.height); };
+canvas.onmousedown = () => { mouse.down = true; if (!audioCtx) sfx(400, "sine", 0.02, 0.01); };
+window.onmouseup = () => mouse.down = false;
+function levelUp() {
+  levelPaused = true; if (level >= 10) unlockAch("lvl10");
+  sfx(523, "triangle", 0.12, 0.09, 1046);
+  const ov = document.getElementById("upOverlay"), cd = document.getElementById("cards"); cd.innerHTML = "";
+  [...upgrades].sort(() => 0.5 - Math.random()).slice(0, 3).forEach(u => {
+    const div = document.createElement("div"); div.className = "card";
+    div.innerHTML = `<h3>${u.n}</h3><p>${u.d}</p>`;
+    div.onclick = () => { u.f(); addLog(u.n); saveHighScore(); ov.style.display = "none"; levelPaused = false; sfx(880, "sine", 0.12, 0.08, 1400); };
+    cd.appendChild(div);
+  });
+  ov.style.display = "flex";
+}
+
+function spawnBoss(kind) {
+  const x = 420, y = -45; bannerTimer = 150; sfx(180, "sawtooth", 0.4, 0.12, 90);
+  if (kind === "yellow") { bossBanner = "⚠️ 5K YELLOW BOSS!"; enemies.push({ x, y, s: 6, r: 38, hp: 150 + wave * 25, max: 150 + wave * 25, sp: 1.0, c: "#eab308", xp: 180, cd: 75, rot: 0, boss: "yellow" }); }
+  else if (kind === "red") { bossBanner = "🚨 10K RED BULLET-STORM BOSS!"; enemies.push({ x, y, s: 8, r: 44, hp: 300 + wave * 35, max: 300 + wave * 35, sp: 0.85, c: "#dc2626", xp: 350, cd: 55, rot: 0, boss: "red" }); }
+  else if (kind === "super") { bossBanner = "👑 50K OMEGA SUPER BOSS! 👑"; enemies.push({ x, y, s: 12, r: 62, hp: 1400, max: 1400, sp: 0.65, c: "#7c3aed", xp: 1500, cd: 28, rot: 0, boss: "super" }); }
+}
+
+function spawnEnemy() {
+  const side = Math.floor(Math.random() * 4);
+  const x = side === 0 ? -25 : side === 1 ? 865 : Math.random() * 840;
+  const y = side === 2 ? -25 : side === 3 ? 565 : Math.random() * 540;
+  const r = Math.random(), wScale = Math.floor(wave / 2);
+  if (r < 0.4) enemies.push({ x, y, s: 3, r: 14, hp: 1 + wScale, sp: 2.35 + Math.min(wave * 0.05, 1.2), c: "#16a34a", xp: 14, cd: 0, rot: 0 });
+  else if (r < 0.75) enemies.push({ x, y, s: 4, r: 17, hp: 2 + wScale * 2, sp: 1.55 + Math.min(wave * 0.04, 0.9), c: "#2563eb", xp: 20, cd: 0, rot: 0 });
+  else enemies.push({ x, y, s: 5, r: 20, hp: 3 + wScale * 2, sp: 1.2, c: "#9333ea", xp: 28, cd: 130, rot: 0 });
+}
+setInterval(() => {
+  if (!choosingClass && !levelPaused && !userPaused && !modalOpen && !gameOver) {
+    const count = 1 + Math.min(3, Math.floor(wave / 4));
+    for (let i = 0; i < count; i++) spawnEnemy();
+  }
+}, 820);
+
+function drawPoly(x, y, r, sides, rot, color) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.strokeStyle = color; ctx.fillStyle = color + "33"; ctx.lineWidth = 3.5; ctx.beginPath();
+  for (let i = 0; i < sides; i++) {
+    const a = (i * 2 * Math.PI) / sides;
+    i === 0 ? ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r) : ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+}
+
+function boom(x, y, c, n = 7) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 3;
+    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 18, c });
+  }
+}
+
+function loop() {
+  const paused = choosingClass || levelPaused || userPaused || modalOpen;
+  const th = themes[thIdx], shipCol = getShipColor(), now = performance.now();
+  ctx.clearRect(0, 0, 840, 540);
+  ctx.strokeStyle = th.grid; ctx.lineWidth = 1;
+  for (let gx = 0; gx < 840; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 540); ctx.stroke(); }
+  for (let gy = 0; gy < 540; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(840, gy); ctx.stroke(); }
+
+  if (!paused && !gameOver) {
+    if (p.dashCd > 0) p.dashCd--;
+    if (keys["w"] || keys["arrowup"]) p.y -= p.speed;
+    if (keys["s"] || keys["arrowdown"]) p.y += p.speed;
+    if (keys["a"] || keys["arrowleft"]) p.x -= p.speed;
+    if (keys["d"] || keys["arrowright"]) p.x += p.speed;
+    p.x += joyVec.x * p.speed; p.y += joyVec.y * p.speed;
+    p.x = Math.max(20, Math.min(820, p.x)); p.y = Math.max(20, Math.min(520, p.y));
+
+    if ((autoFire || mouse.down) && now - lastShot >= st.delay) {
+      lastShot = now;
+      const base = Math.atan2(mouse.y - p.y, mouse.x - p.x);
+      for (let i = 0; i < st.multi; i++) {
+        const ang = base + (i - (st.multi - 1) / 2) * 0.14;
+        bullets.push({ x: p.x, y: p.y, vx: Math.cos(ang) * st.bSpeed, vy: Math.sin(ang) * st.bSpeed, r: 4.5, dmg: st.dmg, pierce: st.pierce, hit: new Array(), c: shipCol });
+      }
+      sfx(520, "square", 0.05, 0.04, 180);
+    }
+    if (st.cannon > 0 && now - lastCannon >= Math.max(450, 1100 - st.cannon * 140)) {
+      lastCannon = now;
+      const base = Math.atan2(mouse.y - p.y, mouse.x - p.x);
+      bullets.push({ x: p.x, y: p.y, vx: Math.cos(base) * 7.5, vy: Math.sin(base) * 7.5, r: 12, dmg: st.dmg * 2 * st.cannon, pierce: st.pierce + 2, hit: new Array(), c: "#f97316", cannon: true });
+      sfx(160, "sawtooth", 0.14, 0.08, 65);
+    }
+    if (st.aimbot > 0 && enemies.length > 0) {
+      let nearest = enemies[0], bestD = 9999;
+      enemies.forEach(e => { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bestD) { bestD = d; nearest = e; } });
+      botAngle = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+      if (now - lastBotShot >= Math.max(110, 360 - st.aimbot * 55)) {
+        lastBotShot = now;
+        bullets.push({ x: p.x, y: p.y, vx: Math.cos(botAngle) * 11, vy: Math.sin(botAngle) * 11, r: 4, dmg: st.dmg, pierce: 1, hit: new Array(), c: "#ec4899" });
+      }
+    }
+    if (st.traps > 0 && now - lastTrap >= Math.max(550, 1600 - st.traps * 220)) {
+      lastTrap = now;
+      if (traps.length < 12 + st.traps * 3) traps.push({ x: p.x, y: p.y, life: 600 });
+    }
+    bAng += 0.08;
+  }
+
+  if (mapSpike) {
+    drawPoly(mapSpike.x, mapSpike.y, mapSpike.r, 6, -bAng * 1.5, "#dc2626");
+    drawPoly(mapSpike.x, mapSpike.y, mapSpike.r * 0.55, 3, bAng * 2, "#991b1b");
+    if (!paused && !gameOver && Math.hypot(p.x - mapSpike.x, p.y - mapSpike.y) < p.r + mapSpike.r - 4) damagePlayer(0.8);
+  }
+  const freezeRad = st.freeze > 0 ? 115 + st.freeze * 35 : 0;
+  if (freezeRad > 0) {
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.65)"; ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
+    ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, freezeRad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  for (let i = traps.length - 1; i >= 0; i--) {
+    let tr = traps[i]; if (!paused) tr.life--;
+    drawPoly(tr.x, tr.y, 9, 3, bAng * 2, "#ea580c");
+    if (tr.life <= 0) traps.splice(i, 1);
+  }
+
+  const isFullOvercharge = (p.sh >= p.maxSh && p.hp >= p.maxHp);
+  if (isFullOvercharge && !choosingClass) unlockAch("overcharge");
+
+  for (let i = gems.length - 1; i >= 0; i--) {
+    let g = gems[i], d = Math.hypot(p.x - g.x, p.y - g.y);
+    if (!paused && d < st.magnet) { const a = Math.atan2(p.y - g.y, p.x - g.x); g.x += Math.cos(a) * 6.5; g.y += Math.sin(a) * 6.5; }
+    drawPoly(g.x, g.y, 6, 4, bAng, isFullOvercharge ? "#d97706" : th.accent);
+    if (d < p.r + 8) {
+      let mult = 1;
+      if (p.sh > 0 && p.sh < p.maxSh) p.sh = Math.min(p.maxSh, p.sh + 1);
+      else if (p.sh >= p.maxSh && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + 1);
+      else if (isFullOvercharge) mult = 2;
+      const gained = g.v * mult; xp += gained; addPoints(gained); gems.splice(i, 1);
+      if (xp >= xpNext) { xp -= xpNext; level++; xpNext = Math.floor(xpNext * 1.28); levelUp(); }
+    }
+  }
+
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    let b = bullets[i]; if (!paused) { b.x += b.vx; b.y += b.vy; }
+    ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+    if (b.x < -20 || b.x > 860 || b.y < -20 || b.y > 560) bullets.splice(i, 1);
+  }
+  for (let i = eBullets.length - 1; i >= 0; i--) {
+    let eb = eBullets[i]; if (!paused) { eb.x += eb.vx; eb.y += eb.vy; }
+    ctx.fillStyle = "#dc2626"; ctx.beginPath(); ctx.arc(eb.x, eb.y, 5, 0, Math.PI * 2); ctx.fill();
+    if (!paused && !gameOver && Math.hypot(p.x - eb.x, p.y - eb.y) < p.r + 5) { damagePlayer(10); eBullets.splice(i, 1); boom(p.x, p.y, "#dc2626", 6); }
+    else if (eb.x < -10 || eb.x > 850 || eb.y < -10 || eb.y > 550) eBullets.splice(i, 1);
+  }
+
+  let bCoords = new Array();
+  for (let b = 0; b < st.blades; b++) {
+    const a = bAng + (b * 2 * Math.PI) / st.blades, bx = p.x + Math.cos(a) * 58, by = p.y + Math.sin(a) * 58;
+    bCoords.push({ x: bx, y: by }); drawPoly(bx, by, 10, 3, -bAng * 3, "#ea580c");
+  }
+
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    let e = enemies[i], ang = Math.atan2(p.y - e.y, p.x - e.x);
+    const distToPlayer = Math.hypot(p.x - e.x, p.y - e.y);
+    const isChilled = freezeRad > 0 && distToPlayer < freezeRad;
+    const slowMult = isChilled ? Math.max(0.3, 0.65 - st.freeze * 0.08) : 1.0;
+
+    if (!paused && !gameOver) {
+      e.x += Math.cos(ang) * e.sp * slowMult; e.y += Math.sin(ang) * e.sp * slowMult; e.rot += (e.boss === "super" ? 0.06 : 0.03) * slowMult;
+      if (e.cd > 0 && --e.cd <= 0) {
+        if (e.boss === "red") { for (let k = 0; k < 12; k++) { const ba = e.rot + (k * Math.PI * 2) / 12; eBullets.push({ x: e.x, y: e.y, vx: Math.cos(ba) * 4.5, vy: Math.sin(ba) * 4.5 }); } e.cd = 55; }
+        else if (e.boss === "super") { for (let k = 0; k < 16; k++) { const ba = e.rot * 2 + (k * Math.PI * 2) / 16; eBullets.push({ x: e.x, y: e.y, vx: Math.cos(ba) * 5.0, vy: Math.sin(ba) * 5.0 }); } e.cd = 32; }
+        else { eBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * 4.2, vy: Math.sin(ang) * 4.2 }); e.cd = e.boss === "yellow" ? 70 : 150; }
+      }
+    }
+    const baseColor = e.boss === "super" ? `hsl(${(bAng * 120) % 360}, 85%, 50%)` : e.c;
+    const drawColor = isChilled ? "#0284c7" : baseColor;
+    drawPoly(e.x, e.y, e.r, e.s, e.rot, drawColor);
+    if (e.boss) {
+      const bw = e.boss === "super" ? 100 : 64;
+      ctx.fillStyle = "#cbd5e1"; ctx.fillRect(e.x - bw / 2, e.y - e.r - 14, bw, 7);
+      ctx.fillStyle = drawColor; ctx.fillRect(e.x - bw / 2, e.y - e.r - 14, bw * (e.hp / e.max), 7);
+    }
+    if (!paused) {
+      bCoords.forEach(bc => { if (Math.hypot(e.x - bc.x, e.y - bc.y) < e.r + 10) e.hp -= 0.2; });
+      for (let t = traps.length - 1; t >= 0; t--) {
+        if (Math.hypot(e.x - traps[t].x, e.y - traps[t].y) < e.r + 12) {
+          e.hp -= (4 + st.traps * 3); boom(traps[t].x, traps[t].y, "#ea580c", 14); traps.splice(t, 1);
+        }
+      }
+    }
+    for (let j = bullets.length - 1; j >= 0; j--) {
+      let b = bullets[j];
+      if (!b.hit.includes(e) && Math.hypot(e.x - b.x, e.y - b.y) < e.r + b.r) {
+        e.hp -= b.dmg; b.hit.push(e); boom(b.x, b.y, drawColor, b.cannon ? 8 : 4);
+        if (b.cannon && !e.boss) { e.x += b.vx * 1.6; e.y += b.vy * 1.6; }
+        if (--b.pierce <= 0) bullets.splice(j, 1);
+        break;
+      }
+    }
+    if (e.hp <= 0) {
+      unlockAch("first");
+      if (e.boss === "yellow") unlockAch("boss5k");
+      if (e.boss === "red") unlockAch("boss10k");
+      if (e.boss === "super") {
+        unlockAch("boss50k");
+        omegaUnlocked = true; localStorage.setItem("ss_omega", "1");
+        bossBanner = "👑 OP CLASS UNLOCKED: OMEGA OVERLORD! 👑"; bannerTimer = 220;
+      }
+      addPoints(e.xp * 4);
+      const dropCount = e.boss === "super" ? 20 : (e.boss ? 8 : 1);
+      for (let d = 0; d < dropCount; d++) gems.push({ x: e.x + (Math.random() - 0.5) * 40, y: e.y + (Math.random() - 0.5) * 40, v: Math.ceil(e.xp / dropCount) });
+      boom(e.x, e.y, baseColor, e.boss ? 28 : 9); enemies.splice(i, 1); continue;
+    }
+    if (!paused && !gameOver && distToPlayer < p.r + e.r) damagePlayer(0.7);
+  }
+
+  for (let i = parts.length - 1; i >= 0; i--) {
+    let pt = parts[i]; if (!paused) { pt.x += pt.vx; pt.y += pt.vy; pt.life--; }
+    ctx.fillStyle = pt.c; ctx.fillRect(pt.x, pt.y, 4, 4);
+    if (pt.life <= 0) parts.splice(i, 1);
+  }
+  if (p.sh > 0) {
+    ctx.strokeStyle = isFullOvercharge ? "#d97706" : "#059669";
+    ctx.fillStyle = isFullOvercharge ? "rgba(217, 119, 6, 0.15)" : "rgba(5, 150, 105, 0.14)";
+    ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  drawPoly(p.x, p.y, p.r, p.sides, Math.atan2(mouse.y - p.y, mouse.x - p.x), shipCol);
+
+  if (st.aimbot > 0) {
+    ctx.strokeStyle = "#ec4899"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(botAngle) * 18, p.y + Math.sin(botAngle) * 18); ctx.stroke();
+    ctx.fillStyle = "#ec4899"; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill();
+  }
+  if (bannerTimer > 0) {
+    bannerTimer--; ctx.fillStyle = "#dc2626"; ctx.font = "bold 24px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(bossBanner, 420, 42); ctx.textAlign = "left";
+  }
+
+  if (p.hp <= 0 && !gameOver) { p.hp = 0; gameOver = true; saveHighScore(); sfx(160, "sawtooth", 0.4, 0.14, 40); }
+  document.getElementById("hp").innerText = Math.ceil(p.hp);
+  document.getElementById("maxHp").innerText = p.maxHp;
+  const shEl = document.getElementById("shTxt");
+  if (p.sh > 0) { shEl.innerText = `${Math.ceil(p.sh)}/${p.maxSh}`; shEl.style.color = "#059669"; }
+  else { shEl.innerText = `Recharge ${p.shCharge}/250`; shEl.style.color = "#d97706"; }
+  const xmEl = document.getElementById("xpMult");
+  xmEl.innerText = isFullOvercharge ? "2X XP!" : "1X XP";
+  xmEl.style.color = isFullOvercharge ? "#d97706" : "#64748b";
+  document.getElementById("waveTxt").innerText = wave;
+  document.getElementById("lvl").innerText = level;
+  document.getElementById("score").innerText = score;
+  document.getElementById("xpBar").style.width = Math.min(100, (xp / xpNext) * 100) + "%";
+
+  if (gameOver) {
+    ctx.fillStyle = "rgba(255,255,255,0.92)"; ctx.fillRect(0, 0, 840, 540);
+    ctx.fillStyle = "#dc2626"; ctx.font = "bold 42px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("SHIP DESTROYED!", 420, 210);
+    ctx.fillStyle = "#1e293b"; ctx.font = "bold 20px sans-serif";
+    ctx.fillText(`Wave ${wave} | Level ${level} | Score: ${score}`, 420, 255);
+    ctx.fillStyle = "#0284c7"; ctx.font = "15px sans-serif";
+    ctx.fillText(`Run Build: ${getBuildSummary()}`, 420, 290);
+    ctx.fillStyle = "#475569"; ctx.font = "18px sans-serif";
+    ctx.fillText("Press R to Pick a New Class & Play Again", 420, 335);
+    ctx.textAlign = "left";
+  }
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
